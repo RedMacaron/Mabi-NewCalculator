@@ -452,7 +452,7 @@ ${questCards}
     <div class="ref-section">
       <h4>💎 제련 &amp; 기타</h4>
       <p>은판 <strong>14개</strong></p><p>미스릴 대못 <strong>9개</strong></p>
-      <p>반짝이 종이 <strong>35개</strong></p><p>마법의 깃털펜 <strong>15개</strong></p>
+      <p>빤짝이 종이 <strong>35개</strong></p><p>마법의 깃털펜 <strong>15개</strong></p>
       <p>조화의 코스모스 퍼퓸 <strong>6개</strong></p><p>펫 놀이세트 <strong>3개</strong></p><p>인조 잔디 <strong>7개</strong></p>
       <br><p style="color:var(--accent);font-size:12px;">[희귀 재료]</p>
       <p>탈틴 농장 레드문 귀걸이 <strong>3개</strong></p><p>탈틴 농장 자색 원단 <strong>3개</strong></p>
@@ -487,7 +487,7 @@ ${questCards}
     <div class="ref-section">
       <h4>💎 제련 &amp; 기타</h4>
       <p>은판 <strong>14개</strong></p><p>미스릴 대못 <strong>9개</strong></p>
-      <p>반짝이 종이 <strong>35개</strong></p><p>마법의 깃털펜 <strong>15개</strong></p>
+      <p>빤짝이 종이 <strong>35개</strong></p><p>마법의 깃털펜 <strong>15개</strong></p>
       <p>조화의 코스모스 퍼퓸 <strong>6개</strong></p><p>펫 놀이세트 <strong>3개</strong></p>
       <br><p style="color:var(--accent);font-size:12px;">[희귀 재료]</p>
       <p>탈틴 농장 레드문 귀걸이 <strong>3개</strong></p><p>탈틴 농장 자색 원단 <strong>3개</strong></p>
