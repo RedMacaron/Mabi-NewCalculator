@@ -453,12 +453,10 @@ ${questCards}
       <p>은판 <strong>14개</strong></p><p>미스릴 대못 <strong>9개</strong></p>
       <p>빤짝이 종이 <strong>35개</strong></p><p>마법의 깃털펜 <strong>15개</strong></p>
       <p>조화의 코스모스 퍼퓸 <strong>6개</strong></p><p>펫 놀이세트 <strong>3개</strong></p><p>인조 잔디 <strong>7개</strong></p>
-      <br><p style="color:var(--accent);font-size:12px;">[희귀 재료 - 교역소별]</p>
-      <p style="color:var(--text2);font-size:12px;">오아시스</p>
-      <p>탈틴 농장 강화 섬유 <strong>2개</strong></p><p>탈틴 농장 황혼의 류트 <strong>2개</strong></p>
-      <p style="color:var(--text2);font-size:12px;">카루 숲</p>
+      <br><p style="color:var(--accent);font-size:12px;">[희귀 재료]</p>
       <p>탈틴 농장 블랙베리 주스 <strong>3개</strong></p><p>탈틴 농장 꽃무늬 원피스 <strong>3개</strong></p>
-      <p>탈틴 농장 강력 접착제 <strong>3개</strong></p>
+      <p>탈틴 농장 강력 접착제 <strong>3개</strong></p><p>탈틴 농장 강화 섬유 <strong>2개</strong></p>
+      <p>탈틴 농장 황혼의 류트 <strong>2개</strong></p>
     </div>
   </div>
 </div>
@@ -490,16 +488,12 @@ ${questCards}
       <p>은판 <strong>14개</strong></p><p>미스릴 대못 <strong>9개</strong></p>
       <p>빤짝이 종이 <strong>35개</strong></p><p>마법의 깃털펜 <strong>15개</strong></p>
       <p>조화의 코스모스 퍼퓸 <strong>6개</strong></p><p>펫 놀이세트 <strong>3개</strong></p>
-      <br><p style="color:var(--accent);font-size:12px;">[희귀 재료 - 교역소별]</p>
-      <p style="color:var(--text2);font-size:12px;">페라</p>
-      <p>월광 여울 이삭빵 박스 <strong>2개</strong></p><p>산딸기 크림 소스 박스 <strong>2개</strong></p>
-      <p style="color:var(--text2);font-size:12px;">칼리다</p>
-      <p>월광 여울 이삭빵 박스 <strong>2개</strong></p><p>적철판 <strong>2개</strong></p>
-      <p style="color:var(--text2);font-size:12px;">오아시스</p>
-      <p>탈틴 농장 강화 섬유 <strong>2개</strong></p><p>탈틴 농장 황혼의 류트 <strong>2개</strong></p>
-      <p style="color:var(--text2);font-size:12px;">카루 숲</p>
+      <br><p style="color:var(--accent);font-size:12px;">[희귀 재료]</p>
       <p>탈틴 농장 블랙베리 주스 <strong>3개</strong></p><p>탈틴 농장 꽃무늬 원피스 <strong>3개</strong></p>
-      <p>탈틴 농장 강력 접착제 <strong>3개</strong></p>
+      <p>탈틴 농장 강력 접착제 <strong>3개</strong></p><p>탈틴 농장 강화 섬유 <strong>2개</strong></p>
+      <p>탈틴 농장 황혼의 류트 <strong>2개</strong></p>
+      <p>월광 여울 이삭빵 박스 <strong>4개</strong></p><p>산딸기 크림 소스 박스 <strong>2개</strong></p>
+      <p>적철판 <strong>2개</strong></p>
     </div>
   </div>
 </div>
