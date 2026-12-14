@@ -381,7 +381,15 @@ tr:hover td { background: rgba(255,255,255,0.03); }
 .graph-chk input { accent-color:var(--accent); }
 .graph-chk:has(input:checked) { background:rgba(0,255,200,0.12); border-color:var(--accent); color:var(--accent); }
 select { background: #3f404d; border: 1px solid var(--border); color: #fff; padding: 8px 12px; border-radius: 6px; font-size: 13px; }
+.dr-box { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+.dr-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.dr-input { flex: 1; min-width: 220px; background: #3f404d; border: 1px solid var(--border); color: #fff; padding: 8px 12px; border-radius: 6px; font-size: 13px; }
+.dr-note { font-size: 12px; color: var(--text2); margin-bottom: 10px; }
+.dr-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.dr-tables { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
+.dr-tables h4 { color: var(--accent); font-size: 14px; margin-top: 8px; }
 @media (max-width: 700px) {
+  .dr-tables { grid-template-columns: 1fr; }
   .quest-header { grid-template-columns: 1fr 1fr; }
   .ref-grid, .quest-check-grid { grid-template-columns: 1fr; }
   .grid-3, .grid-4 { grid-template-columns: 1fr 1fr; }
@@ -392,6 +400,30 @@ select { background: #3f404d; border: 1px solid var(--border); color: #fff; padd
 <body>
 <div class="container">
 <h1>💰 마비노기 물교 &amp; 경매장 계산기</h1>
+
+<!-- 던전 수익 조회 -->
+<h2>⚔️ 던전 수익 조회</h2>
+<div class="dr-box">
+  <p class="dr-note">본인 넥슨 Open API 키로 본인 캐릭터의 던전 보상만 조회할 수 있어요. 키는 서버에 저장되지 않아요. 데이터는 2026-12-10부터 있어요.</p>
+  <div class="dr-row">
+    <input type="password" id="dr-key" class="dr-input" placeholder="넥슨 Open API 키" autocomplete="off">
+    <label class="rbtn"><input type="checkbox" id="dr-remember"> 키 기억하기</label>
+    <button class="btn-secondary" onclick="drLoadCharacters()">캐릭터 불러오기</button>
+  </div>
+  <div class="dr-row">
+    <select id="dr-char" disabled><option>캐릭터를 먼저 불러오세요</option></select>
+    <div class="rbtn-group">
+      <label class="rbtn"><input type="radio" name="dr_period" value="1" checked> 1일</label>
+      <label class="rbtn"><input type="radio" name="dr_period" value="7"> 7일</label>
+      <label class="rbtn"><input type="radio" name="dr_period" value="30"> 30일</label>
+      <label class="rbtn"><input type="radio" name="dr_period" value="180"> 6개월</label>
+      <label class="rbtn"><input type="radio" name="dr_period" value="365"> 1년</label>
+    </div>
+    <button class="btn-primary dr-btn" id="dr-run" onclick="drRun()" disabled>조회</button>
+  </div>
+  <div id="dr-status" class="dr-note"></div>
+  <div id="dr-result"></div>
+</div>
 
 <!-- 섹션 0: 납품 손익 분석 -->
 <h2>🏆 납품 퀘스트 손익 분석</h2>
@@ -794,6 +826,190 @@ async function autoRefreshPrices() {
 
 setInterval(autoRefreshPrices, 2 * 60 * 1000);
 
+// ── 던전 수익 조회 ──
+const DR_START = "2026-12-10";
+const DR_KEY_STORE = "mabi_dr_api_key";
+const drPriceCache = {};
+let drRunning = false;
+
+function drEsc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function drStore(op, k, v) {
+  try {
+    if (op === "get") return localStorage.getItem(k);
+    if (op === "set") localStorage.setItem(k, v);
+    if (op === "del") localStorage.removeItem(k);
+  } catch {}
+  return null;
+}
+function drKey() { return document.getElementById("dr-key").value.trim(); }
+function drStatus(msg, isErr) {
+  const el = document.getElementById("dr-status");
+  el.textContent = msg;
+  el.style.color = isErr ? "var(--red)" : "var(--text2)";
+}
+function drKstDate(daysAgo) {
+  return new Date(Date.now() + 9 * 3600000 - daysAgo * 86400000).toISOString().slice(0, 10);
+}
+
+async function drFetch(path, params) {
+  const qs = new URLSearchParams(params || {}).toString();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = await fetch(path + (qs ? "?" + qs : ""), { headers: { "x-user-api-key": drKey() } });
+    if (res.status === 429) { await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); continue; }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data.error && data.error.message) || ("요청 실패 (" + res.status + ")"));
+    return data;
+  }
+  throw new Error("넥슨 API 호출량을 초과했어요. 잠시 후 다시 시도해주세요.");
+}
+
+async function drPool(tasks, limit) {
+  const results = new Array(tasks.length);
+  let next = 0;
+  async function run() { while (next < tasks.length) { const i = next++; results[i] = await tasks[i](); } }
+  await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, run));
+  return results;
+}
+
+async function drLoadCharacters() {
+  if (!drKey()) { drStatus("API 키를 입력해주세요.", true); return; }
+  if (document.getElementById("dr-remember").checked) drStore("set", DR_KEY_STORE, drKey());
+  else drStore("del", DR_KEY_STORE);
+  drStatus("캐릭터 목록을 불러오는 중...");
+  try {
+    const data = await drFetch("/api/dungeon/characters");
+    const chars = (data.account_list || []).flatMap(a => a.character_list || []);
+    if (!chars.length) { drStatus("조회된 캐릭터가 없어요. 조회할 캐릭터로 게임에 접속한 뒤 다시 시도해주세요.", true); return; }
+    const sel = document.getElementById("dr-char");
+    sel.innerHTML = chars.map(c => '<option value="' + drEsc(c.ocid) + '">' + drEsc(c.character_name) + " (" + drEsc(c.world_name) + ")</option>").join("");
+    sel.disabled = false;
+    document.getElementById("dr-run").disabled = false;
+    drStatus("캐릭터 " + chars.length + "개를 불러왔어요.");
+  } catch (e) { drStatus(e.message, true); }
+}
+
+// 하루치 보상 기록. 그저께 이전 날짜는 더 바뀌지 않으므로 브라우저에 저장해 재사용
+async function drDay(ocid, kind, date, cacheable) {
+  const ck = "mabi_dr:" + ocid + ":" + kind + ":" + date;
+  if (cacheable) {
+    const hit = drStore("get", ck);
+    if (hit) { try { return JSON.parse(hit); } catch {} }
+  }
+  const listKey = kind === "shared" ? "dungeon_shared_reward_history" : "dungeon_reward_history";
+  const rows = [];
+  let cursor = null;
+  for (let page = 0; page < 50; page++) {
+    const params = { kind: kind, ocid: ocid };
+    if (cursor) params.cursor = cursor; else params.date = date;
+    const data = await drFetch("/api/dungeon/rewards", params);
+    const list = data[listKey] || [];
+    // 커서가 다른 날짜로 넘어가도 중복 집계되지 않도록 요청한 날짜만 남김
+    const sameDay = list.filter(r => String(r.date_create || "").slice(0, 10) === date);
+    rows.push(...sameDay);
+    if (!data.next_cursor || !list.length || sameDay.length < list.length) break;
+    cursor = data.next_cursor;
+  }
+  const compact = rows.map(r => ({
+    n: r.dungeon_name, f: r.dungeon_difficulty,
+    i: kind === "shared" ? [[r.item_name, r.item_count]] : (r.reward_info || []).map(x => [x.item_name, x.item_count]),
+  }));
+  if (cacheable) drStore("set", ck, JSON.stringify(compact));
+  return compact;
+}
+
+async function drItemPrice(name) {
+  if (name === "골드") return 1;
+  if (PRICES[name]) return PRICES[name];
+  if (name in drPriceCache) return drPriceCache[name];
+  try {
+    const data = await drFetch("/api/dungeon/price", { item: name });
+    drPriceCache[name] = data.price || 0;
+  } catch { drPriceCache[name] = 0; }
+  return drPriceCache[name];
+}
+
+async function drRun() {
+  if (drRunning) return;
+  const ocid = document.getElementById("dr-char").value;
+  const days = parseInt(document.querySelector('input[name="dr_period"]:checked').value);
+  const yesterday = drKstDate(1);
+  const dates = [];
+  for (let i = 0; i < days; i++) { const d = drKstDate(i); if (d < DR_START) break; dates.push(d); }
+  const resultEl = document.getElementById("dr-result");
+  if (!dates.length) { drStatus("조회 가능한 날짜가 없어요.", true); return; }
+
+  drRunning = true;
+  document.getElementById("dr-run").disabled = true;
+  resultEl.innerHTML = "";
+  try {
+    let done = 0;
+    const total = dates.length * 2;
+    const tasks = [];
+    dates.forEach(d => ["personal", "shared"].forEach(kind => tasks.push(async () => {
+      const rows = await drDay(ocid, kind, d, d < yesterday);
+      done++;
+      drStatus("보상 기록 조회 중... (" + done + "/" + total + ")");
+      return { kind: kind, rows: rows };
+    })));
+    const parts = await drPool(tasks, 4);
+
+    const itemCount = {};
+    const dungeons = {};
+    let runs = 0;
+    parts.forEach(p => p.rows.forEach(r => {
+      const dk = r.n + (r.f ? " (" + r.f + ")" : "");
+      if (!dungeons[dk]) dungeons[dk] = { runs: 0, items: {} };
+      if (p.kind === "personal") { dungeons[dk].runs++; runs++; }
+      r.i.forEach(([name, cnt]) => {
+        const c = Number(cnt) || 0;
+        itemCount[name] = (itemCount[name] || 0) + c;
+        dungeons[dk].items[name] = (dungeons[dk].items[name] || 0) + c;
+      });
+    }));
+
+    const names = Object.keys(itemCount);
+    drStatus("아이템 시세 조회 중... (" + names.length + "개)");
+    const price = {};
+    await drPool(names.map(n => async () => { price[n] = await drItemPrice(n); }), 4);
+
+    const itemRows = names.map(n => ({ n: n, c: itemCount[n], p: price[n] || 0, v: (price[n] || 0) * itemCount[n] })).sort((a, b) => b.v - a.v);
+    const dungeonRows = Object.entries(dungeons).map(([dk, d]) => ({
+      dk: dk, runs: d.runs, v: Object.entries(d.items).reduce((s, [n, c]) => s + (price[n] || 0) * c, 0),
+    })).sort((a, b) => b.v - a.v);
+    const totalGold = itemRows.reduce((s, r) => s + r.v, 0);
+    const missing = itemRows.filter(r => !r.p).length;
+
+    const range = dates.length > 1 ? dates[dates.length - 1] + " ~ " + dates[0] : dates[0];
+    resultEl.innerHTML =
+      '<div class="metric-box"><div class="m-label">총 수익 (경매장 최저가 기준)</div><div class="m-val">' + fmt(totalGold) + ' G</div></div>' +
+      '<div class="metric-box"><div class="m-label">개인 보상 기록</div><div class="m-val">' + fmt(runs) + '회</div></div>' +
+      '<div class="metric-box"><div class="m-label">획득 아이템 종류</div><div class="m-val">' + fmt(names.length) + '개</div></div>' +
+      '<p class="dr-note">기간: ' + range + (missing ? " · 매물이 없어 0G로 계산한 아이템 " + missing + "개" : "") + '</p>' +
+      '<div class="dr-tables"><div><h4>던전별 수익</h4><table><thead><tr><th>던전</th><th>기록</th><th>수익</th></tr></thead><tbody>' +
+      (dungeonRows.map(r => '<tr><td>' + drEsc(r.dk) + '</td><td class="num">' + fmt(r.runs) + '회</td><td class="num">' + fmt(r.v) + ' G</td></tr>').join("") || '<tr><td colspan="3">기록이 없어요</td></tr>') +
+      '</tbody></table></div><div><h4>아이템별 수익</h4><table><thead><tr><th>아이템</th><th>수량</th><th>단가</th><th>합계</th></tr></thead><tbody>' +
+      (itemRows.map(r => '<tr><td>' + drEsc(r.n) + '</td><td class="num">' + fmt(r.c) + '</td><td class="num">' + (r.p ? fmt(r.p) + " G" : "매물없음") + '</td><td class="num">' + fmt(r.v) + ' G</td></tr>').join("") || '<tr><td colspan="4">기록이 없어요</td></tr>') +
+      '</tbody></table></div></div>';
+    drStatus("조회 완료");
+  } catch (e) {
+    drStatus(e.message, true);
+  } finally {
+    drRunning = false;
+    document.getElementById("dr-run").disabled = false;
+  }
+}
+
+document.getElementById("dr-remember").addEventListener("change", e => {
+  if (!e.target.checked) drStore("del", DR_KEY_STORE);
+  else if (drKey()) drStore("set", DR_KEY_STORE, drKey());
+});
+(function drInit() {
+  const saved = drStore("get", DR_KEY_STORE);
+  if (saved) { document.getElementById("dr-key").value = saved; document.getElementById("dr-remember").checked = true; }
+})();
+
 // ── 초기화 ──
 buildQuestChecks();
 </script>
@@ -806,6 +1022,46 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const apiKey = env.NEXON_API_KEY;
+
+    // 던전 보상 조회: 방문자 본인의 API 키로만 호출 (사이트 키로 대체하지 않음, 키는 저장·기록하지 않음)
+    if (url.pathname.startsWith("/api/dungeon/")) {
+      const jsonRes = (body, status = 200) => new Response(typeof body === "string" ? body : JSON.stringify(body), {
+        status, headers: { "content-type": "application/json", "cache-control": "no-store" }
+      });
+      const userKey = request.headers.get("x-user-api-key");
+      if (!userKey) return jsonRes({ error: { message: "API 키를 입력해주세요." } }, 400);
+
+      const callNexon = async (path, params) => {
+        const res = await fetch(`https://open.api.nexon.com/mabinogi/v1${path}?${new URLSearchParams(params)}`, {
+          headers: { "x-nxopen-api-key": userKey, "accept": "application/json" }
+        });
+        return jsonRes(await res.text(), res.status);
+      };
+
+      if (url.pathname === "/api/dungeon/characters") return callNexon("/character/list", {});
+
+      if (url.pathname === "/api/dungeon/rewards") {
+        const kind = url.searchParams.get("kind");
+        const path = kind === "personal" ? "/history/dungeon-reward" : kind === "shared" ? "/history/dungeon-shared-reward" : null;
+        const ocid = url.searchParams.get("ocid");
+        const date = url.searchParams.get("date");
+        const cursor = url.searchParams.get("cursor");
+        if (!path || !ocid || (!date && !cursor) || (date && !/^\d{4}-\d{2}-\d{2}$/.test(date))) {
+          return jsonRes({ error: { message: "잘못된 요청이에요." } }, 400);
+        }
+        const params = { ocid, count: "1000" };
+        if (cursor) params.cursor = cursor; else params.date = date;
+        return callNexon(path, params);
+      }
+
+      if (url.pathname === "/api/dungeon/price") {
+        const item = url.searchParams.get("item");
+        if (!item) return jsonRes({ price: 0 });
+        return jsonRes({ price: await fetchPrice(item, userKey) });
+      }
+
+      return jsonRes({ error: { message: "Not found" } }, 404);
+    }
 
     // 거래내역 API 테스트 (디버그용)
     if (url.pathname === "/api/debug-history") {
