@@ -386,6 +386,10 @@ select { background: #3f404d; border: 1px solid var(--border); color: #fff; padd
 .dr-input { flex: 1; min-width: 220px; background: #3f404d; border: 1px solid var(--border); color: #fff; padding: 8px 12px; border-radius: 6px; font-size: 13px; }
 .dr-note { font-size: 12px; color: var(--text2); margin-bottom: 10px; }
 .dr-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.dr-guide { padding: 10px 16px 6px 36px; font-size: 13px; color: var(--text2); }
+.dr-guide li { margin-bottom: 4px; }
+.dr-guide b { color: #fff; }
+.dr-guide a { color: var(--accent); }
 .dr-tables { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
 .dr-tables h4 { color: var(--accent); font-size: 14px; margin-top: 8px; }
 @media (max-width: 700px) {
@@ -405,6 +409,16 @@ select { background: #3f404d; border: 1px solid var(--border); color: #fff; padd
 <h2>⚔️ 던전 수익 조회</h2>
 <div class="dr-box">
   <p class="dr-note">본인 넥슨 Open API 키로 본인 캐릭터의 던전 보상만 조회할 수 있어요. 키는 서버에 저장되지 않아요. 데이터는 2026-12-10부터 있어요.</p>
+  <details class="sim-details" style="margin-bottom:12px;border:1px solid var(--border);border-radius:6px;">
+    <summary>🔑 API 키 발급 방법</summary>
+    <ol class="dr-guide">
+      <li><a href="https://openapi.nexon.com/ko/my-application/create-app/" target="_blank" rel="noopener">넥슨 Open API</a>에 넥슨 ID로 로그인해요.</li>
+      <li><b>내 애플리케이션</b>에서 <b>애플리케이션 등록하기</b>를 눌러요.</li>
+      <li>게임은 <b>마비노기</b>, 애플리케이션 타입은 <b>개발 단계</b>를 고르고, 서비스명은 아무거나(예: 던전 수익 조회) 적은 뒤 약관에 동의하고 등록해요.</li>
+      <li><b>내 애플리케이션</b> 목록에서 방금 만든 애플리케이션의 서비스명을 눌러 API 키를 복사해 위 칸에 붙여넣어요. 이미 마비노기 애플리케이션이 있다면 새로 만들지 않고 그 키를 써도 돼요.</li>
+    </ol>
+    <p class="dr-note" style="padding:0 16px;">· 키를 발급한 넥슨 ID에 연결된 캐릭터만 조회돼요. 캐릭터가 안 보이면 그 캐릭터로 게임에 한 번 접속한 뒤 다시 불러오세요.<br>· 개발 단계 키는 하루 1,000회까지 호출할 수 있어요. 조회 하루치마다 2회씩 쓰니 긴 기간을 처음 조회할 땐 횟수가 많이 들어요.<br>· 키는 비밀번호처럼 남에게 알려주지 마세요.</p>
+  </details>
   <div class="dr-row">
     <input type="password" id="dr-key" class="dr-input" placeholder="넥슨 Open API 키" autocomplete="off">
     <label class="rbtn"><input type="checkbox" id="dr-remember"> 키 기억하기</label>
@@ -831,6 +845,23 @@ const DR_START = "2026-12-10";
 const DR_KEY_STORE = "mabi_dr_api_key";
 const drPriceCache = {};
 let drRunning = false;
+// 이름이 이렇게 시작하는 장비는 시세가 의미 없어서 수익에서 제외
+const DR_EXCLUDE_PREFIXES = ["켈틱", "페러시우스", "나이트브링어", "얼티밋 기아스", "리파인드"];
+function drExcluded(name) { return DR_EXCLUDE_PREFIXES.some(p => String(name).startsWith(p)); }
+// 수표 1장 가치는 던전마다 달라서 "던전명 (난이도)"에 들어있는 키워드로 정함 (1숲 = 1만 G, 공백 무시)
+const DR_CHECK_ITEM = "수표";
+const DR_CHECK_VALUES = [
+  { keys: ["글렌", "태고의겨울"], sup: 100 },
+  { keys: ["크롬바스", "일반"], sup: 60 },
+  { keys: ["미이르"], sup: 130 },
+  { keys: ["믿음의균열"], sup: 150 },
+  { keys: ["탈라가흐"], sup: 170 },
+];
+function drCheckValue(dungeonKey) {
+  const s = String(dungeonKey).replace(/\\s/g, "");
+  const hit = DR_CHECK_VALUES.find(r => r.keys.every(k => s.includes(k)));
+  return hit ? hit.sup * 10000 : 0;
+}
 
 function drEsc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -970,27 +1001,45 @@ async function drRun() {
     }));
 
     const names = Object.keys(itemCount);
-    drStatus("아이템 시세 조회 중... (" + names.length + "개)");
+    const priced = names.filter(n => !drExcluded(n) && n !== DR_CHECK_ITEM);
+    drStatus("아이템 시세 조회 중... (" + priced.length + "개)");
     const price = {};
-    await drPool(names.map(n => async () => { price[n] = await drItemPrice(n); }), 4);
+    await drPool(priced.map(n => async () => { price[n] = await drItemPrice(n); }), 4);
 
-    const itemRows = names.map(n => ({ n: n, c: itemCount[n], p: price[n] || 0, v: (price[n] || 0) * itemCount[n] })).sort((a, b) => b.v - a.v);
+    const unit = (n, dk) => n === DR_CHECK_ITEM ? drCheckValue(dk) : drExcluded(n) ? 0 : (price[n] || 0);
+    const itemValue = {};
+    const checkUnits = new Set();
+    let unknownChecks = 0;
+    Object.entries(dungeons).forEach(([dk, d]) => Object.entries(d.items).forEach(([n, c]) => {
+      itemValue[n] = (itemValue[n] || 0) + unit(n, dk) * c;
+      if (n === DR_CHECK_ITEM) { const u = drCheckValue(dk); if (u) checkUnits.add(u); else unknownChecks += c; }
+    }));
+
+    const itemRows = names.map(n => {
+      const isCheck = n === DR_CHECK_ITEM;
+      const p = isCheck ? (checkUnits.size === 1 && !unknownChecks ? [...checkUnits][0] : 0) : (price[n] || 0);
+      return { n: n, c: itemCount[n], x: drExcluded(n), check: isCheck, p: p, v: itemValue[n] || 0 };
+    }).sort((a, b) => (a.x - b.x) || (b.v - a.v));
     const dungeonRows = Object.entries(dungeons).map(([dk, d]) => ({
-      dk: dk, runs: d.runs, v: Object.entries(d.items).reduce((s, [n, c]) => s + (price[n] || 0) * c, 0),
+      dk: dk, runs: d.runs, v: Object.entries(d.items).reduce((s, [n, c]) => s + unit(n, dk) * c, 0),
     })).sort((a, b) => b.v - a.v);
     const totalGold = itemRows.reduce((s, r) => s + r.v, 0);
-    const missing = itemRows.filter(r => !r.p).length;
+    const missing = itemRows.filter(r => !r.x && !r.check && !r.p).length;
+    const excludedCount = itemRows.filter(r => r.x).length;
+    const unitLabel = r => r.x ? "제외" : r.p ? fmt(r.p) + " G" : r.check ? (r.v ? "던전별" : "단가 미등록") : "매물없음";
 
     const range = dates.length > 1 ? dates[dates.length - 1] + " ~ " + dates[0] : dates[0];
     resultEl.innerHTML =
       '<div class="metric-box"><div class="m-label">총 수익 (경매장 최저가 기준)</div><div class="m-val">' + fmt(totalGold) + ' G</div></div>' +
       '<div class="metric-box"><div class="m-label">개인 보상 기록</div><div class="m-val">' + fmt(runs) + '회</div></div>' +
       '<div class="metric-box"><div class="m-label">획득 아이템 종류</div><div class="m-val">' + fmt(names.length) + '개</div></div>' +
-      '<p class="dr-note">기간: ' + range + (missing ? " · 매물이 없어 0G로 계산한 아이템 " + missing + "개" : "") + '</p>' +
+      '<p class="dr-note">기간: ' + range + (missing ? " · 매물이 없어 0G로 계산한 아이템 " + missing + "개" : "") +
+        (excludedCount ? " · 수익에서 뺀 장비 " + excludedCount + "개 (" + DR_EXCLUDE_PREFIXES.join(", ") + ")" : "") +
+        (unknownChecks ? " · 단가가 등록되지 않은 던전의 수표 " + fmt(unknownChecks) + "장은 0G로 계산" : "") + '</p>' +
       '<div class="dr-tables"><div><h4>던전별 수익</h4><table><thead><tr><th>던전</th><th>기록</th><th>수익</th></tr></thead><tbody>' +
       (dungeonRows.map(r => '<tr><td>' + drEsc(r.dk) + '</td><td class="num">' + fmt(r.runs) + '회</td><td class="num">' + fmt(r.v) + ' G</td></tr>').join("") || '<tr><td colspan="3">기록이 없어요</td></tr>') +
       '</tbody></table></div><div><h4>아이템별 수익</h4><table><thead><tr><th>아이템</th><th>수량</th><th>단가</th><th>합계</th></tr></thead><tbody>' +
-      (itemRows.map(r => '<tr><td>' + drEsc(r.n) + '</td><td class="num">' + fmt(r.c) + '</td><td class="num">' + (r.p ? fmt(r.p) + " G" : "매물없음") + '</td><td class="num">' + fmt(r.v) + ' G</td></tr>').join("") || '<tr><td colspan="4">기록이 없어요</td></tr>') +
+      (itemRows.map(r => '<tr><td>' + drEsc(r.n) + '</td><td class="num">' + fmt(r.c) + '</td><td class="num">' + unitLabel(r) + '</td><td class="num">' + fmt(r.v) + ' G</td></tr>').join("") || '<tr><td colspan="4">기록이 없어요</td></tr>') +
       '</tbody></table></div></div>';
     drStatus("조회 완료");
   } catch (e) {
