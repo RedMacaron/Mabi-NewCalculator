@@ -1038,7 +1038,7 @@ async function drRun() {
         (unknownChecks ? " · 단가가 등록되지 않은 던전의 수표 " + fmt(unknownChecks) + "장은 0G로 계산" : "") + '</p>' +
       '<div class="dr-tables"><div><h4>던전별 수익</h4><table><thead><tr><th>던전</th><th>기록</th><th>수익</th></tr></thead><tbody>' +
       (dungeonRows.map(r => '<tr><td>' + drEsc(r.dk) + '</td><td class="num">' + fmt(r.runs) + '회</td><td class="num">' + fmt(r.v) + ' G</td></tr>').join("") || '<tr><td colspan="3">기록이 없어요</td></tr>') +
-      '</tbody></table></div><div><h4>아이템별 수익</h4><table><thead><tr><th>아이템</th><th>수량</th><th>단가</th><th>합계</th></tr></thead><tbody>' +
+      '</tbody></table></div><div><h4>아이템별 수익 <span style="font-size:11px;color:var(--text2);font-weight:normal;">· 현재 경매장 최저가로 계산해서, 과거에 실제로 판매한 가격과 다를 수 있어요</span></h4><table><thead><tr><th>아이템</th><th>수량</th><th>단가</th><th>합계</th></tr></thead><tbody>' +
       (itemRows.map(r => '<tr><td>' + drEsc(r.n) + '</td><td class="num">' + fmt(r.c) + '</td><td class="num">' + unitLabel(r) + '</td><td class="num">' + fmt(r.v) + ' G</td></tr>').join("") || '<tr><td colspan="4">기록이 없어요</td></tr>') +
       '</tbody></table></div></div>';
     drStatus("조회 완료");
