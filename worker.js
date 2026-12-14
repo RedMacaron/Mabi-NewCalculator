@@ -573,9 +573,10 @@ ${questCards}
 <!-- 섹션 7: 납품 퀘스트 계산기 -->
 <h2>📦 생활 협회 납품 퀘스트 계산기</h2>
 <p style="color:var(--text2);font-size:13px;margin-bottom:10px;">진행하려는 퀘스트를 체크하고 견적을 확인하세요.</p>
-<div style="display:flex;gap:8px;margin-bottom:10px;">
+<div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center;">
   <button class="btn-primary" onclick="checkAll(true)">전체 선택</button>
   <button class="btn-secondary" onclick="checkAll(false)">전체 해제</button>
+  <label class="rbtn"><input type="checkbox" id="chk-no-raw" onchange="checkAllExceptRaw(this.checked)"> 탈틴 농장 원자재 납품 빼고 전체 선택</label>
 </div>
 <div class="quest-check-grid" id="quest-check-grid"></div>
 <div class="multiplier-row">
@@ -684,7 +685,21 @@ function buildQuestChecks() {
       <div class="mat-tags">\${tags}</div></div>\`;
   }).join("");
 }
-function checkAll(val) { QUESTS.forEach(q => { const el = document.getElementById("chk_"+safeId(q.name)); if(el) el.checked = val; }); }
+function checkAll(val) {
+  QUESTS.forEach(q => { const el = document.getElementById("chk_"+safeId(q.name)); if(el) el.checked = val; });
+  document.getElementById("chk-no-raw").checked = false;
+}
+const RAW_MATERIAL_QUESTS = [
+  "던바튼 학교 선생님의 주문", "드래곤 유적 고고학자의 주문", "반호르 대장장이의 주문", "티르 코네일 주민의 주문",
+  "탈틴 화가의 주문", "코리브 계곡 여행 가이드의 주문", "블랙베리 집중 주문", "오크라 집중 주문", "재스민 집중 주문",
+  "붉은 배 집중 주문", "고무 집중 주문", "마법 거미줄 집중 주문", "석영 집중 주문",
+];
+function checkAllExceptRaw(on) {
+  QUESTS.forEach(q => {
+    const el = document.getElementById("chk_"+safeId(q.name));
+    if (el) el.checked = on && !RAW_MATERIAL_QUESTS.includes(q.name);
+  });
+}
 async function calcQuests() {
   const multiplier = parseInt(document.getElementById("multiplier").value) || 1;
   const selected = QUESTS.filter(q => document.getElementById("chk_"+safeId(q.name))?.checked);
