@@ -110,8 +110,11 @@ const DR_START = "2026-12-10";
 const DR_KEY_STORE = "mabi_dr_api_key";
 const drPriceCache = {};
 let drRunning = false;
-// 이름이 이렇게 시작하는 장비는 시세가 의미 없어서 수익에서 제외
-const DR_EXCLUDE_PREFIXES = ["켈틱", "페러시우스", "나이트브링어", "얼티밋 기아스", "리파인드"];
+// 이름이 이렇게 시작하는 아이템은 시세가 의미 없어서 수익에서 제외
+const DR_EXCLUDE_PREFIXES = [
+  "켈틱", "페러시우스", "나이트브링어", "얼티밋 기아스", "리파인드",
+  "스피릿 젬", "몰락자의 피에로 미니어처", "빛나는 구슬",
+];
 function drExcluded(name) { return DR_EXCLUDE_PREFIXES.some(p => String(name).startsWith(p)); }
 // 수표 1장 가치는 던전마다 달라서 "던전명 (난이도)"에 들어있는 키워드로 정함 (1숲 = 1만 G, 공백 무시)
 const DR_CHECK_ITEM = "수표";
@@ -298,7 +301,7 @@ async function drRun() {
       '<div class="metric-box"><div class="m-label">개인 보상 기록</div><div class="m-val">' + fmt(runs) + '회</div></div>' +
       '<div class="metric-box"><div class="m-label">획득 아이템 종류</div><div class="m-val">' + fmt(names.length) + '개</div></div>' +
       '<p class="dr-note">기간: ' + range + (missing ? " · 매물이 없어 0G로 계산한 아이템 " + missing + "개" : "") +
-        (excludedCount ? " · 수익에서 뺀 장비 " + excludedCount + "개 (" + DR_EXCLUDE_PREFIXES.join(", ") + ")" : "") +
+        (excludedCount ? " · 수익에서 뺀 아이템 " + excludedCount + "개 (단가 '제외' 표시)" : "") +
         (unknownChecks ? " · 단가가 등록되지 않은 던전의 수표 " + fmt(unknownChecks) + "장은 0G로 계산" : "") + '</p>' +
       '<div class="dr-tables"><div><h4>던전별 수익</h4><table><thead><tr><th>던전</th><th>기록</th><th>수익</th></tr></thead><tbody>' +
       (dungeonRows.map(r => '<tr><td>' + drEsc(r.dk) + '</td><td class="num">' + fmt(r.runs) + '회</td><td class="num">' + fmt(r.v) + ' G</td></tr>').join("") || '<tr><td colspan="3">기록이 없어요</td></tr>') +
