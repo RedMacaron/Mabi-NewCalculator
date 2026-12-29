@@ -4,3 +4,4 @@
   - 계산기 `mabi-newcalculator`: 저장소 루트
   - 던전 수익 `mabi-dungeon`: `dungeon/`
 - 주소, 코드, 문서에 이메일 아이디를 넣지 말 것.
+- 작업 시작 전 docs/devlog/의 최신 일지를 읽을 것.
